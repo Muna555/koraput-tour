@@ -7,7 +7,7 @@ from dashboard_gen import generate_hisab_card
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "koraput-tour-secret-2026")
-ADMIN_PIN = os.environ.get("ADMIN_PIN", "1234")
+ADMIN_PIN = os.environ.get("ADMIN_PIN", "3467")
 
 engine = HisabEngine("hisab.db")
 
