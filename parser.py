@@ -72,8 +72,8 @@ def parse_message(text: str) -> Optional[dict]:
             return None
         return {"action": "deposit", "member": name, "amount": amount}
 
-    # Check expense keywords
-    if any(kw in lower for kw in EXPENSE_KEYWORDS):
+    # Check expense keywords OR fallback "<item> <amount>"
+    if any(kw in lower for kw in EXPENSE_KEYWORDS) or before_num:
         item = re.sub(
             r"\b(for|rupees|rs|inr|add|kara)\b", "", before_num, flags=re.IGNORECASE
         ).strip()
