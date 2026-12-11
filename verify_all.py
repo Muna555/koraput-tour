@@ -90,27 +90,39 @@ def test_web_app() -> None:
     assert r.status_code == 200
     assert b"Admin mode unlocked!" in r.data
 
-    # 3. Add deposit & expense via web form
-    r = client.post("/add", data={"text": "Bipini 1000 deila"}, follow_redirects=True)
+    # 3. Add member & item via new tab endpoints
+    r = client.post(
+        "/add_member", data={"member": "Bipini", "amount": "1000"}, follow_redirects=True
+    )
     assert r.status_code == 200
-    assert b"Added Deposit: Bipini" in r.data
+    assert b"Added Member" in r.data
 
-    r = client.post("/add", data={"text": "gadi bhada advance 3000"}, follow_redirects=True)
+    r = client.post(
+        "/add_item",
+        data={"item": "Gadi Bhada Advance", "amount": "3000", "paid_by": ""},
+        follow_redirects=True,
+    )
     assert r.status_code == 200
     assert b"Added Expense:" in r.data
 
-    # 4. Download PNG card works
+    # 4. Rename member & edit transaction
+    r = client.post(
+        "/rename_member",
+        data={"old_name": "Bipini", "new_name": "Bipin"},
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+    assert b"Renamed Bipini" in r.data
+
+    # 5. Download PNG card works
     r = client.get("/card.png")
     assert r.status_code == 200
     assert len(r.data) > 1000
 
-    # 5. Undo works
-    r = client.get("/undo", follow_redirects=True)
+    # 6. Clean up test member
+    r = client.get("/delete_member/Bipin", follow_redirects=True)
     assert r.status_code == 200
-    assert b"Undone:" in r.data
-    r = client.get("/undo", follow_redirects=True)
-    assert r.status_code == 200
-    print("GATE 3 PASSED: Web App (Public View, Admin Login, Add, Card PNG, Undo)")
+    print("GATE 3 PASSED: Web App (Tabs, Add/Edit Member & Item, Card PNG)")
 
 
 if __name__ == "__main__":

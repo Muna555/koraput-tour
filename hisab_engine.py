@@ -145,6 +145,59 @@ class HisabEngine:
             "recent_expenses": list(reversed(recent_expenses[-5:])),
         }
 
+    def get_all_transactions(self) -> list[dict]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM transactions ORDER BY id DESC"
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def update_transaction(self, tx_id: int, label: str, amount: float) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT tx_type FROM transactions WHERE id = ?", (tx_id,)
+            ).fetchone()
+            if not row:
+                return False
+            if row["tx_type"] == "deposit":
+                clean = self.ensure_member(label)
+                conn.execute(
+                    "UPDATE transactions SET member_name = ?, amount = ? WHERE id = ?",
+                    (clean, float(amount), tx_id),
+                )
+            else:
+                conn.execute(
+                    "UPDATE transactions SET item = ?, amount = ? WHERE id = ?",
+                    (label.strip().title(), float(amount), tx_id),
+                )
+        return True
+
+    def delete_transaction(self, tx_id: int) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM transactions WHERE id = ?", (tx_id,))
+            return cur.rowcount > 0
+
+    def rename_member(self, old_name: str, new_name: str) -> bool:
+        clean_new = new_name.strip().title()
+        if not clean_new:
+            return False
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE OR IGNORE members SET name = ? WHERE name = ?",
+                (clean_new, old_name),
+            )
+            conn.execute(
+                "UPDATE transactions SET member_name = ? WHERE member_name = ?",
+                (clean_new, old_name),
+            )
+        return True
+
+    def delete_member(self, name: str) -> bool:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM transactions WHERE member_name = ? AND tx_type = 'deposit'", (name,))
+            cur = conn.execute("DELETE FROM members WHERE name = ?", (name,))
+            return cur.rowcount > 0
+
     def reset_all(self) -> None:
         with self._connect() as conn:
             conn.execute("DELETE FROM transactions")

@@ -2,7 +2,6 @@ import os
 from flask import Flask, render_template_string, request, redirect, url_for, session, send_file
 
 from hisab_engine import HisabEngine
-from parser import parse_message
 from dashboard_gen import generate_hisab_card
 
 app = Flask(__name__)
@@ -23,9 +22,9 @@ HTML_TEMPLATE = """
     .header { background: #075e54; color: #fff; padding: 18px 16px; text-align: center; }
     .header h1 { margin: 0; font-size: 22px; }
     .header p { margin: 4px 0 0; font-size: 13px; color: #d1fae5; }
-    .container { max-width: 640px; margin: 16px auto; padding: 0 12px 40px; }
+    .container { max-width: 680px; margin: 16px auto; padding: 0 12px 40px; }
     .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
-    .card { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .card { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 12px; }
     .lbl { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; }
     .val { font-size: 18px; font-weight: 800; margin-top: 4px; }
     .green { color: #16a34a; }
@@ -42,12 +41,19 @@ HTML_TEMPLATE = """
     .badge-r { background: #fee2e2; color: #dc2626; }
     .exp-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
     .exp-row:last-child { border-bottom: none; }
-    .btn { display: inline-block; background: #075e54; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 14px; }
+    .btn { display: inline-block; background: #075e54; color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 13px; }
     .btn-red { background: #dc2626; }
     .btn-sec { background: #475569; }
-    input[type="text"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 15px; margin-bottom: 8px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    input[type="text"], input[type="number"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; margin-bottom: 8px; }
     .msg { padding: 10px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; font-weight: 600; background: #dbeafe; color: #1e40af; }
-    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; }
+    .tab-btn { background: #e2e8f0; color: #334155; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .tab-btn.active { background: #075e54; color: #fff; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .inline-form { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+    .inline-form input { margin-bottom: 0; flex: 1; min-width: 100px; }
   </style>
 </head>
 <body>
@@ -62,31 +68,81 @@ HTML_TEMPLATE = """
     {% endif %}
 
     <div class="grid">
-      <div class="card">
+      <div class="card" style="margin-bottom:0;">
         <div class="lbl">Total Deposit</div>
         <div class="val green">Rs. {{ "{:,.0f}".format(summary.total_deposit) }}</div>
       </div>
-      <div class="card">
+      <div class="card" style="margin-bottom:0;">
         <div class="lbl">Total Expense</div>
         <div class="val red">Rs. {{ "{:,.0f}".format(summary.total_expense) }}</div>
       </div>
-      <div class="card">
+      <div class="card" style="margin-bottom:0;">
         <div class="lbl">Per Head</div>
         <div class="val blue">Rs. {{ "{:,.0f}".format(summary.per_head) }}</div>
       </div>
     </div>
 
     {% if is_admin %}
-      <div class="card" style="margin-bottom: 16px; border: 2px solid #075e54;">
-        <div class="lbl" style="margin-bottom: 8px; color: #075e54;">Admin Edit Mode (Sudarsan Bhai)</div>
-        <form method="POST" action="{{ url_for('add_entry') }}">
-          <input type="text" name="text" placeholder="e.g. Bipini 1000 deila  OR  gadi bhada advance 3000" required />
-          <div class="actions">
-            <button type="submit" class="btn">Add Entry</button>
-            <a href="{{ url_for('undo_entry') }}" class="btn btn-red">Undo Last</a>
-            <a href="{{ url_for('logout') }}" class="btn btn-sec">Lock Admin</a>
-          </div>
-        </form>
+      <div class="card" style="border: 2px solid #075e54;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <span class="lbl" style="color:#075e54;">Admin Panel (Sudarsan Bhai)</span>
+          <a href="{{ url_for('logout') }}" class="btn btn-sec btn-sm">Lock Admin</a>
+        </div>
+
+        <div class="tabs">
+          <button type="button" class="tab-btn active" onclick="openTab('tab-add-item', this)">+ Add Item</button>
+          <button type="button" class="tab-btn" onclick="openTab('tab-add-member', this)">+ Add Member</button>
+          <button type="button" class="tab-btn" onclick="openTab('tab-edit-items', this)">Edit Items</button>
+          <button type="button" class="tab-btn" onclick="openTab('tab-edit-members', this)">Edit Members</button>
+        </div>
+
+        <!-- Tab 1: Add Item -->
+        <div id="tab-add-item" class="tab-pane active">
+          <form method="POST" action="{{ url_for('add_item') }}">
+            <input type="text" name="item" placeholder="Item Name (e.g. Gadi Bhada Advance, Chicken)" required />
+            <input type="number" step="any" name="amount" placeholder="Amount (Rs.)" required />
+            <input type="text" name="paid_by" placeholder="Paid By (Optional, leave blank for Group Pool)" />
+            <button type="submit" class="btn">Add Expense Item</button>
+          </form>
+        </div>
+
+        <!-- Tab 2: Add Member -->
+        <div id="tab-add-member" class="tab-pane">
+          <form method="POST" action="{{ url_for('add_member') }}">
+            <input type="text" name="member" placeholder="Member Name (e.g. Bipini, Muna Bhai)" required />
+            <input type="number" step="any" name="amount" placeholder="Deposit Amount (Rs., e.g. 1000 or 0)" value="0" required />
+            <button type="submit" class="btn">Add Member / Deposit</button>
+          </form>
+        </div>
+
+        <!-- Tab 3: Edit Items -->
+        <div id="tab-edit-items" class="tab-pane">
+          {% for tx in transactions %}
+            <form method="POST" action="{{ url_for('edit_tx', tx_id=tx.id) }}" class="inline-form">
+              <span style="font-size:11px; font-weight:700; color:#64748b; width:55px;">{{ tx.tx_type|upper }}</span>
+              <input type="text" name="label" value="{{ tx.member_name if tx.tx_type == 'deposit' else tx.item }}" required />
+              <input type="number" step="any" name="amount" value="{{ tx.amount|int if tx.amount == tx.amount|int else tx.amount }}" style="max-width:100px;" required />
+              <button type="submit" class="btn btn-sm">Save</button>
+              <a href="{{ url_for('delete_tx', tx_id=tx.id) }}" class="btn btn-red btn-sm">Del</a>
+            </form>
+          {% else %}
+            <div style="color:#64748b; font-size:13px;">No entries to edit yet.</div>
+          {% endfor %}
+        </div>
+
+        <!-- Tab 4: Edit Members -->
+        <div id="tab-edit-members" class="tab-pane">
+          {% for m in summary.members %}
+            <form method="POST" action="{{ url_for('rename_member') }}" class="inline-form">
+              <input type="hidden" name="old_name" value="{{ m.name }}" />
+              <input type="text" name="new_name" value="{{ m.name }}" required />
+              <button type="submit" class="btn btn-sm">Rename</button>
+              <a href="{{ url_for('delete_member', name=m.name) }}" class="btn btn-red btn-sm">Del</a>
+            </form>
+          {% else %}
+            <div style="color:#64748b; font-size:13px;">No members to edit yet.</div>
+          {% endfor %}
+        </div>
       </div>
     {% endif %}
 
@@ -107,7 +163,7 @@ HTML_TEMPLATE = """
         </div>
       </div>
     {% else %}
-      <div class="card">No members yet. Admin can add entries above.</div>
+      <div class="card">No members yet. Admin can add members above.</div>
     {% endfor %}
 
     <div class="sec-title">RECENT EXPENSES</div>
@@ -122,7 +178,7 @@ HTML_TEMPLATE = """
       {% endfor %}
     </div>
 
-    <div class="actions" style="margin-top: 16px;">
+    <div style="margin-top: 16px;">
       <a href="{{ url_for('download_card') }}" class="btn">Download WhatsApp Card (PNG)</a>
     </div>
 
@@ -136,6 +192,15 @@ HTML_TEMPLATE = """
       </div>
     {% endif %}
   </div>
+
+  <script>
+    function openTab(tabId, btn) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+  </script>
 </body>
 </html>
 """
@@ -146,12 +211,14 @@ def index():
     summary = engine.get_summary()
     max_amt = max([max(m["deposited"], m["share"], 1) for m in summary["members"]] + [1])
     msg = session.pop("msg", None)
+    transactions = engine.get_all_transactions() if session.get("is_admin") else []
     return render_template_string(
         HTML_TEMPLATE,
         summary=summary,
         max_amt=max_amt,
         is_admin=session.get("is_admin", False),
         message=msg,
+        transactions=transactions,
     )
 
 
@@ -172,29 +239,74 @@ def logout():
     return redirect(url_for("index"))
 
 
-@app.route("/add", methods=["POST"])
-def add_entry():
+@app.route("/add_item", methods=["POST"])
+def add_item():
     if not session.get("is_admin"):
         return redirect(url_for("index"))
-    text = request.form.get("text", "").strip()
-    parsed = parse_message(text)
-    if not parsed:
-        session["msg"] = f"Could not understand: '{text}'. Try 'Bipini 1000 deila' or 'gadi bhada advance 3000'."
-    elif parsed["action"] == "deposit":
-        res = engine.add_deposit(parsed["member"], parsed["amount"])
-        session["msg"] = f"Added Deposit: {res['member']} +Rs. {res['amount']:,.0f}"
-    elif parsed["action"] == "expense":
-        res = engine.add_expense(parsed["item"], parsed["amount"], paid_by=parsed.get("by"))
+    item = request.form.get("item", "").strip()
+    amount = float(request.form.get("amount", 0))
+    paid_by = request.form.get("paid_by", "").strip() or None
+    if item and amount > 0:
+        res = engine.add_expense(item, amount, paid_by=paid_by)
         session["msg"] = f"Added Expense: {res['item']} Rs. {res['amount']:,.0f}"
     return redirect(url_for("index"))
 
 
-@app.route("/undo")
-def undo_entry():
+@app.route("/add_member", methods=["POST"])
+def add_member():
     if not session.get("is_admin"):
         return redirect(url_for("index"))
-    removed = engine.undo_last()
-    session["msg"] = f"Undone: {removed['item']} (Rs. {removed['amount']:,.0f})" if removed else "Nothing to undo."
+    member = request.form.get("member", "").strip()
+    amount = float(request.form.get("amount", 0))
+    if member:
+        if amount > 0:
+            res = engine.add_deposit(member, amount)
+            session["msg"] = f"Added Member & Deposit: {res['member']} +Rs. {res['amount']:,.0f}"
+        else:
+            clean = engine.ensure_member(member)
+            session["msg"] = f"Added Member: {clean}"
+    return redirect(url_for("index"))
+
+
+@app.route("/edit_tx/<int:tx_id>", methods=["POST"])
+def edit_tx(tx_id: int):
+    if not session.get("is_admin"):
+        return redirect(url_for("index"))
+    label = request.form.get("label", "").strip()
+    amount = float(request.form.get("amount", 0))
+    if label and amount >= 0:
+        engine.update_transaction(tx_id, label, amount)
+        session["msg"] = f"Updated entry #{tx_id}!"
+    return redirect(url_for("index"))
+
+
+@app.route("/delete_tx/<int:tx_id>")
+def delete_tx(tx_id: int):
+    if not session.get("is_admin"):
+        return redirect(url_for("index"))
+    engine.delete_transaction(tx_id)
+    session["msg"] = f"Deleted entry #{tx_id}!"
+    return redirect(url_for("index"))
+
+
+@app.route("/rename_member", methods=["POST"])
+def rename_member():
+    if not session.get("is_admin"):
+        return redirect(url_for("index"))
+    old_name = request.form.get("old_name", "").strip()
+    new_name = request.form.get("new_name", "").strip()
+    if old_name and new_name:
+        engine.rename_member(old_name, new_name)
+        session["msg"] = f"Renamed {old_name} -> {new_name}"
+    return redirect(url_for("index"))
+
+
+@app.route("/delete_member/<name>")
+def delete_member(name: str):
+    if not session.get("is_admin"):
+        return redirect(url_for("index"))
+    engine.delete_member(name)
+    session["msg"] = f"Deleted member: {name}"
     return redirect(url_for("index"))
 
 
