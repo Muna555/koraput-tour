@@ -3,16 +3,29 @@ import os
 
 
 def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    """Load a clean Windows font with fallback to default."""
+    """Load a clean Windows/Linux font with large-size fallback."""
     candidates = (
-        ["C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf"]
+        [
+            "C:/Windows/Fonts/segoeuib.ttf",
+            "C:/Windows/Fonts/arialbd.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        ]
         if bold
-        else ["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf"]
+        else [
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        ]
     )
     for path in candidates:
         if os.path.exists(path):
             return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def generate_hisab_card(
@@ -68,15 +81,15 @@ def generate_hisab_card(
     img = Image.new("RGB", (width, height), bg_color)
     draw = ImageDraw.Draw(img)
 
-    # Fonts
-    f_title = _load_font(30, bold=True)
-    f_sub = _load_font(17, bold=False)
-    f_card_lbl = _load_font(15, bold=True)
-    f_card_val = _load_font(26, bold=True)
-    f_sec_hdr = _load_font(20, bold=True)
-    f_name = _load_font(20, bold=True)
-    f_small = _load_font(15, bold=False)
-    f_badge = _load_font(16, bold=True)
+    # Fonts (large, crisp, mobile-readable)
+    f_title = _load_font(34, bold=True)
+    f_sub = _load_font(20, bold=False)
+    f_card_lbl = _load_font(16, bold=True)
+    f_card_val = _load_font(28, bold=True)
+    f_sec_hdr = _load_font(22, bold=True)
+    f_name = _load_font(24, bold=True)
+    f_small = _load_font(17, bold=False)
+    f_badge = _load_font(19, bold=True)
 
     # 1. Header
     draw.rectangle([0, 0, width, header_h], fill=header_bg)
