@@ -3,20 +3,21 @@ import os
 
 
 def _load_font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
-    """Load a clean Windows/Linux font with large-size fallback."""
+    """Load bundled Nirmala Odia+English font first, then system fallbacks."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
     candidates = (
         [
+            os.path.join(base_dir, "fonts", "NirmalaB.ttf"),
+            "C:/Windows/Fonts/NirmalaB.ttf",
             "C:/Windows/Fonts/segoeuib.ttf",
-            "C:/Windows/Fonts/arialbd.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
         ]
         if bold
         else [
+            os.path.join(base_dir, "fonts", "Nirmala.ttf"),
+            "C:/Windows/Fonts/Nirmala.ttf",
             "C:/Windows/Fonts/segoeui.ttf",
-            "C:/Windows/Fonts/arial.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         ]
     )
     for path in candidates:
